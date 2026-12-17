@@ -3557,7 +3557,7 @@
       avisoFlota("No se cargó el lector de Excel: no se pueden leer los libros.", "error");
       return;
     }
-    var listos = 0, fallidos = [], reparos = [], subidas = [], pendientes = archivos.length;
+    var fallidos = [], leidos = [], subidas = [], pendientes = archivos.length;
 
     archivos.forEach(function(archivo){
       var lector = new FileReader();
@@ -3565,21 +3565,11 @@
         try{
           var libro = XLSX.read(new Uint8Array(ev.target.result), {type:"array", cellDates:true});
           var r = IMP.desdeLibro(libro);
-          var deduc = r.datos.deducciones.map(function(x){
-            return {nombre:x.nombre, lado:x.lado, horas:red2(x.horas),
-                    descuenta:x.descuenta, mantenimiento:x.mantenimiento};
-          });
-          var registro = {campos: camposDesdeImportacion(r.datos), deducciones: deduc,
-                          actualizadoEn: new Date().toISOString()};
-          flota = FL.agregar(flota, registro);
-          subidas.push(registro);
-          listos++;
-          // Los avisos de cada libro no se pierden en la carga masiva.
-          if(r.sinValores){
-            reparos.push(archivo.name + ": el libro se guardó sin recalcular, sus horas de detención llegaron vacías.");
-          }else if(r.avisos.length){
-            reparos.push(archivo.name + ": " + r.avisos.join(" "));
-          }
+          /* La marca viaja con los datos y vuelve en `piezas`: es lo que
+             permite decir con qué archivos se armó cada embarque. */
+          r.datos.marca = archivo.name;
+          leidos.push({archivo: archivo.name, datos: r.datos,
+                       avisos: r.avisos, sinValores: r.sinValores});
         }catch(err){
           fallidos.push(archivo.name + ": " + err.message);
         }
@@ -3593,6 +3583,46 @@
     });
 
     function terminar(){
+      /* Un embarque puede venir cortado en dos archivos —el segundo con
+         «PT2» en el nombre—. Se unen antes de guardar: por separado, el
+         primero queda con el término de carguío adelantado y las horas del
+         último tramo fuera, y el segundo entra como una recalada sin
+         tonelaje ni espías con la que no se puede calcular nada. */
+      var embarques = IMP.unirPartes(leidos.map(function(x){ return x.datos; }));
+      var absorbidas = {}, armados = [];
+      embarques.forEach(function(d){
+        var p = d.piezas || [];
+        if(p.length < 2) return;
+        armados.push(p.join(" + ") + " son partes del mismo embarque de " +
+          (d.nave || "la nave") + ": se unieron en uno solo" +
+          (d.horasReloj == null ? "" : " de " + hDec(d.horasReloj)) + ".");
+        p.slice(1).forEach(function(m){ absorbidas[m] = true; });
+      });
+
+      /* Los avisos de una continuación —sin código, sin tonelaje, sin
+         espías— son justo lo que la unión acaba de resolver. Repetirlos
+         mandaría a revisar un archivo que ya está bien. */
+      var reparos = [];
+      leidos.forEach(function(x){
+        if(absorbidas[x.archivo]) return;
+        if(x.sinValores){
+          reparos.push(x.archivo + ": el libro se guardó sin recalcular, sus horas de detención llegaron vacías.");
+        }else if(x.avisos.length){
+          reparos.push(x.archivo + ": " + x.avisos.join(" "));
+        }
+      });
+
+      embarques.forEach(function(d){
+        var deduc = d.deducciones.map(function(x){
+          return {nombre:x.nombre, lado:x.lado, horas:red2(x.horas),
+                  descuenta:x.descuenta, mantenimiento:x.mantenimiento};
+        });
+        var registro = {campos: camposDesdeImportacion(d), deducciones: deduc,
+                        actualizadoEn: new Date().toISOString()};
+        flota = FL.agregar(flota, registro);
+        subidas.push(registro);
+      });
+
       FL.guardar(flota);
       refrescarSelector();
       renderFlota();
@@ -3600,8 +3630,10 @@
       if(NUBE.activa()){
         Promise.all(subidas.map(function(r){ return NUBE.guardar(r, L); })).then(pintarEstadoNube);
       }
+      var listos = embarques.length;
       var html = listos + (listos === 1 ? " recalada agregada" : " recaladas agregadas") + ".";
       var problemas = fallidos.concat(reparos);
+      if(armados.length) html += "<ul><li>" + armados.map(esc).join("</li><li>") + "</li></ul>";
       if(problemas.length) html += "<ul><li>" + problemas.map(esc).join("</li><li>") + "</li></ul>";
       avisoFlota(html, problemas.length ? "warn" : "ok");
       e.target.value = "";      // permite volver a cargar los mismos archivos

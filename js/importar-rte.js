@@ -455,15 +455,152 @@
       }
     }
 
+    /* Una continuación suelta —el «PT2» del terminal— trae la nave y el tramo
+       de horas y nada más: ni código, ni tonelaje, ni espías. Sola no es una
+       recalada, y cargada sola deja un embarque sin con qué calcular. Se dice
+       de una vez y arriba, en lugar de tres avisos sueltos que por separado
+       parecen defectos del archivo. */
+    if(datos.nave && datos.inicioEmbarque && datos.finEmbarque &&
+       !String(datos.codigo || "").trim() && datos.tonelaje == null &&
+       !datos.primeraEspia && !datos.ultimaEspia){
+      avisos.unshift("Este archivo parece la continuación de otro: trae la nave y las horas " +
+        "del tramo, pero no el código de embarque, ni el tonelaje, ni las espías. Cárgalo " +
+        "junto con su primera parte —«Cargar varios CNN-EMB», los dos a la vez— y quedan " +
+        "unidos en un solo embarque.");
+    }
+
     if(!datos.primeraEspia) avisos.push("No se pudo leer la fecha/hora de 1ª espía.");
     if(!datos.ultimaEspia)  avisos.push("No se pudo leer la fecha/hora de última espía.");
 
     return {datos: datos, avisos: avisos, sinValores: !!sinValores};
   }
 
+
+  /* ─────────────── embarques cortados en varios archivos ─────────────── */
+
+  /**
+   * ¿`b` es la continuación de `a`?
+   *
+   * El terminal a veces parte el RTE de un embarque en dos archivos —el
+   * segundo llega con «PT2» en el nombre— y el corte es limpio: el segundo
+   * arranca en el mismo minuto en que termina el primero. La continuación no
+   * trae código, ni tonelaje, ni espías; sola no es una recalada. Y la
+   * primera parte sin ella queda corta: en la MINERAL GUINEA de diciembre,
+   * doce horas de carga y sus detenciones quedaban fuera, con el término de
+   * carguío un día antes del que dice el libro.
+   *
+   * Un segundo archivo con código propio es otra recalada de la misma nave,
+   * no la cola de ésta: eso no se une.
+   */
+  function esContinuacion(a, b){
+    if(!a || !b || !a.nave || !b.nave) return false;
+    if(normalizar(a.nave) !== normalizar(b.nave)) return false;
+    if(!a.finEmbarque || !b.inicioEmbarque) return false;
+    if(a.finEmbarque !== b.inicioEmbarque) return false;
+    /* El código de la continuación llega en blanco, pero a veces como un
+       espacio y no como celda vacía: se compara ya normalizado. */
+    var cb = normalizar(b.codigo || "");
+    if(cb && cb !== normalizar(a.codigo || "")) return false;
+    return true;
+  }
+
+  function suma2(x, y){
+    if(x == null && y == null) return null;
+    return (Number(x) || 0) + (Number(y) || 0);
+  }
+
+  /** Las detenciones se suman categoría por categoría, en el orden del libro. */
+  function unirDeducciones(da, db){
+    var out = (da || []).map(function(d){
+      return {nombre: d.nombre, lado: d.lado, horas: Number(d.horas) || 0,
+              descuenta: d.descuenta, mantenimiento: d.mantenimiento,
+              encontrada: d.encontrada};
+    });
+    var porNombre = {};
+    out.forEach(function(d){ porNombre[d.nombre] = d; });
+    (db || []).forEach(function(d){
+      var e = porNombre[d.nombre];
+      if(e){
+        e.horas += Number(d.horas) || 0;
+        e.encontrada = e.encontrada || d.encontrada;
+      }else{
+        out.push({nombre: d.nombre, lado: d.lado, horas: Number(d.horas) || 0,
+                  descuenta: d.descuenta, mantenimiento: d.mantenimiento,
+                  encontrada: d.encontrada});
+      }
+    });
+    return out;
+  }
+
+  /**
+   * Funde `b` dentro de `a` y devuelve el embarque entero.
+   *
+   * Se suma el tiempo —reloj, eventos, operación efectiva y cada categoría de
+   * detención—. No se suma el muellaje: la hoja MUELLAJE de la primera parte
+   * ya cubre la estadía completa, de espía a espía, y en la MINERAL GUINEA
+   * cuadra al dólar con las 240,45 h de las dos espías. Sumarle el
+   * mantenimiento de la segunda parte lo cobraría dos veces.
+   *
+   * Las tres tasas del RTE se borran. Están calculadas sobre la primera parte
+   * —tonelaje entero dividido por horas a medias, o sea infladas— y con el
+   * embarque completo ya no son las del libro. En blanco, la app las rehace y
+   * lo rotula «calculadas»; eso es cierto y la cifra del RTE no lo sería.
+   */
+  function unir(a, b){
+    var o = {};
+    Object.keys(a).forEach(function(k){ o[k] = a[k]; });
+
+    o.finEmbarque     = b.finEmbarque;
+    o.horasReloj      = suma2(a.horasReloj, b.horasReloj);
+    o.horasEventos    = suma2(a.horasEventos, b.horasEventos);
+    o.horasTotales    = suma2(a.horasTotales, b.horasTotales);
+    o.horasOpEfectiva = suma2(a.horasOpEfectiva, b.horasOpEfectiva);
+    o.tasaEfectiva = null; o.tasaHora = null; o.tasaDia = null;
+
+    if(o.tonelaje == null && b.tonelaje != null){
+      o.tonelaje = b.tonelaje;
+      o.origenTonelaje = b.origenTonelaje;
+    }
+    ["codigo","calado","pesometro08","pesometro09","eslora","tarifaMuelle",
+     "horasMantenimientoMuellaje","horasMuellajeLibro","nwhLibro","muellajeLibro",
+     "primeraEspia"].forEach(function(k){
+      var vacio = o[k] == null || o[k] === "";
+      if(vacio && b[k] != null && b[k] !== "") o[k] = b[k];
+    });
+    if(b.ultimaEspia && (!o.ultimaEspia || b.ultimaEspia > o.ultimaEspia)){
+      o.ultimaEspia = b.ultimaEspia;
+    }
+    o.deducciones = unirDeducciones(a.deducciones, b.deducciones);
+    o.piezas = (a.piezas || [a.marca]).concat(b.piezas || [b.marca]);
+    return o;
+  }
+
+  /**
+   * Pega las partes de los embarques que vengan cortados y deja el resto como
+   * está. Recibe los `datos` de cada archivo; quien llama puede poner una
+   * `marca` en cada uno —el nombre del archivo— y la encuentra después en
+   * `piezas`, para decir con qué se armó cada embarque.
+   */
+  function unirPartes(lista){
+    var orden = (lista || []).slice().sort(function(x, y){
+      return String(x.inicioEmbarque || "").localeCompare(String(y.inicioEmbarque || ""));
+    });
+    var out = [];
+    orden.forEach(function(d){
+      for(var i = 0; i < out.length; i++){
+        if(esContinuacion(out[i], d)){ out[i] = unir(out[i], d); return; }
+      }
+      out.push(d);
+    });
+    return out;
+  }
+
   var api = {
     CATEGORIAS: CATEGORIAS,
     desdeLibro: desdeLibro,
+    esContinuacion: esContinuacion,
+    unir: unir,
+    unirPartes: unirPartes,
     aInputDateTime: aInputDateTime,
     letra: letra,
     normalizar: normalizar

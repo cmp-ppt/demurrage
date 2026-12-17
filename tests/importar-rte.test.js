@@ -256,5 +256,99 @@ var serial = libro({
 chequear("la 1ª espía no pierde el minuto",
   I.desdeLibro(serial).datos.primeraEspia, "2026-01-09T18:54");
 
+/* ---------------------------------------------------------------- */
+bloque("Embarque cortado en dos archivos");
+/* Las cifras son las de la MINERAL GUINEA de diciembre, que es el caso que
+   trajo esto: el terminal cortó el RTE en el minuto 12:05 del 7 y mandó el
+   resto en un archivo aparte. */
+function parte(x){
+  var base = {
+    nave: "MN MINERAL GUINEA", codigo: "", inicioEmbarque: "", finEmbarque: "",
+    tonelaje: null, origenTonelaje: "", calado: null, pesometro08: null, pesometro09: null,
+    tasaEfectiva: null, tasaHora: null, tasaDia: null,
+    horasReloj: null, horasEventos: null, horasTotales: null, horasOpEfectiva: null,
+    primeraEspia: "", ultimaEspia: "", horasMantenimientoMuellaje: null, horasGira: 0,
+    eslora: null, tarifaMuelle: null, horasMuellajeLibro: null, nwhLibro: null,
+    muellajeLibro: null, deducciones: []
+  };
+  Object.keys(x).forEach(function(k){ base[k] = x[k]; });
+  return base;
+}
+var uno = parte({
+  codigo: "CNN-EMB 443", marca: "CNN-EMB-443.xlsx",
+  inicioEmbarque: "2026-11-28T06:28", finEmbarque: "2026-12-07T12:05",
+  tonelaje: 206400, origenTonelaje: "calado", calado: 206400,
+  tasaEfectiva: 1467.12, tasaHora: 931.34, tasaDia: 22352.11,
+  horasReloj: 221.62, horasEventos: 221.62, horasTotales: 221.62, horasOpEfectiva: 121.07,
+  primeraEspia: "2026-11-28T04:03", ultimaEspia: "2026-12-08T04:30",
+  horasMantenimientoMuellaje: 75.05, eslora: 299.95, tarifaMuelle: 1.7,
+  horasMuellajeLibro: 240.45, nwhLibro: 165.4, muellajeLibro: 84339.94,
+  deducciones: [{nombre:"Mtto. Mec.", lado:"terminal", horas:10, descuenta:true, mantenimiento:true, encontrada:true},
+                {nombre:"Clima", lado:"clima", horas:4, descuenta:true, mantenimiento:false, encontrada:true}]
+});
+var dos = parte({
+  codigo: " ", marca: "CNN-EMB-443-PT2.xlsx",
+  inicioEmbarque: "2026-12-07T12:05", finEmbarque: "2026-12-08T00:14",
+  horasReloj: 12.15, horasEventos: 12.15, horasTotales: 12.15, horasOpEfectiva: 6.25,
+  deducciones: [{nombre:"Mtto. Mec.", lado:"terminal", horas:0.67, descuenta:true, mantenimiento:true, encontrada:true},
+                {nombre:"Espera práctico", lado:"nave", horas:2.1, descuenta:true, mantenimiento:false, encontrada:true}]
+});
+
+chequear("la segunda continúa a la primera", I.esContinuacion(uno, dos), true);
+chequear("y no al revés", I.esContinuacion(dos, uno), false);
+/* El código de la continuación llega como un espacio, no como celda vacía:
+   comparado sin normalizar parecía un código distinto y no se unía. */
+chequear("un código en blanco no la descalifica",
+  I.esContinuacion(uno, parte({codigo:" ", inicioEmbarque:"2026-12-07T12:05", finEmbarque:"2026-12-08T00:14"})), true);
+chequear("un código propio sí: es otra recalada",
+  I.esContinuacion(uno, parte({codigo:"CNN-EMB 451", inicioEmbarque:"2026-12-07T12:05", finEmbarque:"2026-12-08T00:14"})), false);
+chequear("y una nave distinta también",
+  I.esContinuacion(uno, parte({nave:"MN CANAL", inicioEmbarque:"2026-12-07T12:05", finEmbarque:"2026-12-08T00:14"})), false);
+/* Media hora de diferencia no es un corte: son dos embarques distintos. */
+chequear("el corte tiene que ser en el mismo minuto",
+  I.esContinuacion(uno, parte({codigo:"", inicioEmbarque:"2026-12-07T12:35", finEmbarque:"2026-12-08T00:14"})), false);
+
+var u = I.unirPartes([dos, uno]);          // en desorden a propósito
+chequear("dos archivos, un embarque", u.length, 1);
+var g = u[0];
+chequear("el término de carguío es el de la segunda parte", g.finEmbarque, "2026-12-08T00:14");
+chequear("el inicio sigue siendo el de la primera", g.inicioEmbarque, "2026-11-28T06:28");
+chequear("las horas de reloj se suman", g.horasReloj, 233.77, 0.01);
+chequear("las de eventos también", g.horasEventos, 233.77, 0.01);
+chequear("y la operación efectiva", g.horasOpEfectiva, 127.32, 0.01);
+chequear("el código lo pone la parte que lo trae", g.codigo, "CNN-EMB 443");
+chequear("y el tonelaje también", g.tonelaje, 206400);
+/* La hoja MUELLAJE de la primera parte ya cubre la estadía entera, de espía a
+   espía. Sumarle el mantenimiento de la segunda lo cobraría dos veces. */
+chequear("el mantenimiento del muellaje NO se suma", g.horasMantenimientoMuellaje, 75.05);
+chequear("ni el muellaje en dólares", g.muellajeLibro, 84339.94);
+chequear("las espías quedan como estaban", g.primeraEspia + " / " + g.ultimaEspia,
+  "2026-11-28T04:03 / 2026-12-08T04:30");
+/* Calculadas sobre la primera parte: tonelaje entero partido por horas a
+   medias. Con el embarque completo ya no son las del libro. */
+chequear("las tasas del RTE se borran", [g.tasaEfectiva, g.tasaHora, g.tasaDia].join(","), ",,");
+var det = {};
+g.deducciones.forEach(function(d){ det[d.nombre] = d.horas; });
+chequear("las detenciones de la misma categoría se suman", det["Mtto. Mec."], 10.67, 0.001);
+chequear("las que solo trae una parte entran igual", det["Espera práctico"], 2.1);
+chequear("y las que solo trae la otra se conservan", det["Clima"], 4);
+chequear("queda constancia de con qué se armó", (g.piezas || []).join(" + "),
+  "CNN-EMB-443.xlsx + CNN-EMB-443-PT2.xlsx");
+
+/* Tres partes: la tercera continúa a lo ya unido, no al archivo original. */
+var tres = parte({codigo:"", marca:"PT3.xlsx",
+  inicioEmbarque:"2026-12-08T00:14", finEmbarque:"2026-12-08T03:00",
+  horasReloj:2.77, horasEventos:2.77, horasTotales:2.77, horasOpEfectiva:2, deducciones:[]});
+var u3 = I.unirPartes([uno, dos, tres]);
+chequear("tres archivos, un embarque", u3.length, 1);
+chequear("y el reloj los suma a los tres", u3[0].horasReloj, 236.54, 0.01);
+
+/* Dos recaladas distintas no se tocan. */
+var otra = parte({nave:"MN CANAL", codigo:"CNN-EMB 451", marca:"451.xlsx",
+  inicioEmbarque:"2026-12-18T08:00", finEmbarque:"2026-12-22T10:00",
+  tonelaje:176720, horasReloj:98, horasEventos:98, deducciones:[]});
+chequear("lo que no es continuación queda aparte", I.unirPartes([uno, dos, otra]).length, 2);
+
+
 console.log("\n" + (fallas === 0 ? "TODO OK" : "HAY FALLAS") + ": " + (total - fallas) + "/" + total + " comprobaciones.");
 process.exit(fallas === 0 ? 0 : 1);
