@@ -105,29 +105,46 @@ chequear("y presente se lee", ti[1].malTiempo, 0.21);
 chequear("CHINA TRIUMPH esperó 22,23 días", ti[1].esperaAmarre, 22.23);
 
 /* ---------------------------------------------------------------- */
-bloque("Clima: tres bloques lado a lado");
+bloque("Clima: cada bloque se ubica por su rótulo");
 var wbc = libro({
   "PUNTA TOTORALILLO": [CAB_REC],
   "Weather Cause": (function(){
     var f = [];
-    for(var i = 0; i < 12; i++) f.push([]);
+    /* La tabla dinámica deja este rótulo suelto arriba de todo: no es un
+       bloque y no debe leerse como tal. */
+    f.push(["QUARTER","Q4"]);                                               // fila 1
+    for(var i = 0; i < 10; i++) f.push([]);                                 // filas 2-11
+    f.push(["Q1",null,null,"Q2",null,null,"Q3"]);                           // fila 12
     f.push(["Causa","Días",null,"Causa","Días",null,"Causa","Días"]);       // fila 13
     f.push(["Mal Tiempo",0,null,"Mal Tiempo",1.96,null,"Mal Tiempo",6.31]); // fila 14
     f.push(["Marejada",0,null,"Marejada",8.92,null,"Marejada",7.18]);
     f.push(["Viento",1.4,null,"Viento",0,null,"Viento",0]);
     f.push(["Visibilidad",0,null,"Visibilidad",0,null,"Visibilidad",0.61]);
     f.push(["Sin detención",88.6,null,"Sin detención",79.12,null,"Sin detención",47.9]);
+    for(var j = 0; j < 3; j++) f.push([]);                                  // filas 19-21
+    /* Q4 llegó aparte, abajo y a la derecha de los otros tres. */
+    f.push([null,null,null,null,null,null,"Q4"]);                           // fila 22
+    f.push([null,null,null,null,null,null,"Causa","Días"]);
+    f.push([null,null,null,null,null,null,"Mal Tiempo",0]);
+    f.push([null,null,null,null,null,null,"Marejada",5.82]);
+    f.push([null,null,null,null,null,null,"Viento",1.9]);
+    f.push([null,null,null,null,null,null,"Visibilidad",0]);
+    f.push([null,null,null,null,null,null,"Sin detención",61.28]);
     return f;
   })()
 });
 var cl = R.desdeLibro(wbc).datos.clima;
-chequear("cuatro causas por trimestre, sin el complemento", cl.length, 12);
+chequear("cuatro causas por trimestre, sin el complemento", cl.length, 16);
 chequear("no incluye «Sin detención»",
   cl.filter(function(c){ return c.causa.indexOf("Sin") === 0; }).length, 0);
 var q3m = cl.filter(function(c){ return c.trimestre === "Q3" && c.causa === "Marejada"; })[0];
 chequear("marejada de Q3", q3m.dias, 7.18);
 var q1v = cl.filter(function(c){ return c.trimestre === "Q1" && c.causa === "Viento"; })[0];
 chequear("viento de Q1", q1v.dias, 1.4);
+var q4m = cl.filter(function(c){ return c.trimestre === "Q4" && c.causa === "Marejada"; })[0];
+chequear("Q4 entra aunque su bloque esté aparte", q4m ? q4m.dias : null, 5.82);
+chequear("y trae sus cuatro causas",
+  cl.filter(function(c){ return c.trimestre === "Q4"; }).length, 4);
 
 /* ---------------------------------------------------------------- */
 bloque("Plan: manda el bloque de más abajo, que es el vigente");
@@ -153,6 +170,35 @@ chequear("solo el bloque vigente", pl.length, 2);
 chequear("toma el contrato actualizado", pl[0].contrato, "CMP-TRF-SPT26-03");
 chequear("y el tonelaje actualizado", pl[0].tonelaje, 200894);
 chequear("incluye lo que viene en Q4", pl[1].nave, "MINERAL BOTSWANA");
+
+/* ---------------------------------------------------------------- */
+bloque("Plan: la cabecera se ubica por nombre, no por letra");
+/* El libro de diciembre corrió la tabla una columna a la izquierda y le sacó
+   "CONTRATO". Con las letras fijas el plan se leía vacío y sin un solo aviso,
+   porque la hoja estaba: lo que falló fue el calce de las columnas. */
+var wbp2 = libro({
+  "PUNTA TOTORALILLO": [CAB_REC],
+  "Plan de embarque": [
+    [],
+    ["Trimestre","MES","PUERTO","INICIO\r\nLAYCAN","FIN\r\nLAYCAN","ETA/ATA","ETB/ATB","ETD",
+     "NAVE","INCO","DESTINO","PRODUCTO","CNN","ASF","OSO","TOTAL"],
+    ["Q4","DIC","PPT",D(2026,11,15),D(2026,11,21),D(2026,11,14),D(2026,11,28),D(2026,12,8),
+     "MINERAL GUINEA","FOB","CHINA","CNN",204934,null,null,204934],
+    ["FERIADO ESTIBADORES 31DIC 22:00 - 02ENE 15:30"],
+    ["Q4","DIC","PPT",D(2026,12,25),D(2026,12,29),D(2026,12,28),D(2026,12,31),D(2027,1,6),
+     "LAVINIA OLDENDORFF","CFR","CHINA","MIX",124000,null,80000,204000]
+  ]
+});
+var pl2 = R.desdeLibro(wbp2).datos.plan;
+chequear("lee las dos naves", pl2.length, 2);
+chequear("la primera es MINERAL GUINEA", pl2[0].nave, "MINERAL GUINEA");
+chequear("con su tonelaje", pl2[0].tonelaje, 204934);
+chequear("y su laycan, con la cabecera partida en dos líneas",
+  pl2[0].laycanDesde ? pl2[0].laycanDesde.getDate() : null, 15);
+chequear("el renglón del feriado no es una recalada", pl2[1].nave, "LAVINIA OLDENDORFF");
+chequear("sin columna de contrato queda vacío, no undefined", pl2[0].contrato, "");
+chequear("y el plan sigue sin reclamar la hoja",
+  R.desdeLibro(wbp2).avisos.filter(function(a){ return a.indexOf("Plan de embarque") >= 0; }).length, 0);
 
 /* ---------------------------------------------------------------- */
 bloque("Avisos cuando algo falta o no calza");

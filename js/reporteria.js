@@ -91,6 +91,16 @@
     return m ? Math.min(+m[2], tope || 5000) : 0;
   }
 
+  /** Índice (base 0) de la última columna usada de la hoja. */
+  function ultimaColumna(ws, tope){
+    if(!ws || !ws["!ref"]) return 0;
+    var m = /:([A-Z]+)\d+$/.exec(String(ws["!ref"]).toUpperCase());
+    if(!m) return 0;
+    var n = 0;
+    for(var i = 0; i < m[1].length; i++) n = n * 26 + (m[1].charCodeAt(i) - 64);
+    return Math.min(n - 1, tope || 50);
+  }
+
   var TRIMESTRES = {Q1:true, Q2:true, Q3:true, Q4:true};
   function trimestre(v){
     var t = String(v == null ? "" : v).trim().toUpperCase();
@@ -302,23 +312,38 @@
   /* ───────────── días perdidos por causa climática ───────────── */
 
   /**
-   * La hoja arma tres bloques lado a lado —Q1 en A/B, Q2 en D/E, Q3 en G/H—,
-   * cada uno con las causas en una columna y los días en la siguiente.
-   * "Sin detención" es el complemento del trimestre, no una causa: se omite.
+   * Cada bloque se busca por su rótulo —una celda que dice Q1…Q4 con la
+   * palabra "Causa" justo debajo— y no por coordenada fija. El libro de
+   * diciembre sumó el bloque de Q4 abajo a la derecha, fuera de la franja
+   * de los otros tres, y leyendo por coordenada el trimestre entero no
+   * existía: el panel de clima mostraba la temporada sin su último cuarto.
+   * La palabra "Causa" es la que distingue un bloque del rótulo suelto que
+   * la tabla dinámica deja arriba de todo.
    */
   function leerClima(ws){
     var out = [];
     if(!ws) return out;
-    var bloques = [["A","B","Q1"], ["D","E","Q2"], ["G","H","Q3"]];
-    bloques.forEach(function(b){
-      for(var f = 14; f <= 19; f++){
-        var causa = texto(ws, b[0], f);
-        var dias = num(ws, b[1], f);
-        if(!causa || dias == null) continue;
-        if(normalizar(causa).indexOf("sin detencion") === 0) continue;
-        out.push({trimestre: b[2], causa: causa, dias: dias});
+    var fin = ultimaFila(ws, 200);
+    var ancho = ultimaColumna(ws, 40);
+    var vistos = {};
+    for(var c = 0; c <= ancho; c++){
+      var col = letra(c), sig = letra(c + 1);
+      for(var f = 1; f <= fin; f++){
+        var q = trimestre(celda(ws, col + f));
+        if(!q || vistos[q]) continue;
+        if(normalizar(celda(ws, col + (f + 1))) !== "causa") continue;
+        vistos[q] = true;
+        for(var r = f + 2; r <= fin; r++){
+          var causa = texto(ws, col, r);
+          if(!causa) break;
+          var dias = num(ws, sig, r);
+          if(dias == null) continue;
+          /* "Sin detención" es el complemento del trimestre, no una causa. */
+          if(normalizar(causa).indexOf("sin detencion") === 0) continue;
+          out.push({trimestre: q, causa: causa, dias: dias});
+        }
       }
-    });
+    }
     return out;
   }
 
@@ -331,32 +356,70 @@
   function leerPlan(ws){
     if(!ws) return [];
     var fin = ultimaFila(ws, 200);
+    var ancho = ultimaColumna(ws, 40);
+    /* Las columnas se ubican por el nombre de la cabecera y no por su letra.
+       El libro de diciembre corrió la tabla una columna a la izquierda y le
+       sacó "contrato": con las letras fijas el plan entero se leía vacío, sin
+       un solo aviso, porque la hoja estaba y lo que falló fue el calce. */
     var cabeceras = [];
     for(var f = 1; f <= fin; f++){
-      if(normalizar(celda(ws, "B" + f)) === "trimestre") cabeceras.push(f);
+      for(var c = 0; c <= ancho; c++){
+        if(normalizar(celda(ws, letra(c) + f)) === "trimestre"){
+          cabeceras.push({fila: f, col: c});
+          break;
+        }
+      }
     }
     if(!cabeceras.length) return [];
-    var desde = cabeceras[cabeceras.length - 1] + 1;
+    /* Dos bloques: el vigente abajo y una versión anterior arriba. */
+    var cab = cabeceras[cabeceras.length - 1];
+    var mapa = {};
+    for(var k = cab.col; k <= ancho; k++){
+      var n = normalizar(celda(ws, letra(k) + cab.fila));
+      if(n && !(n in mapa)) mapa[n] = letra(k);
+    }
+    function columna(){
+      for(var i = 0; i < arguments.length; i++){
+        if(mapa[arguments[i]]) return mapa[arguments[i]];
+      }
+      return null;
+    }
+    var cTri = columna("trimestre"), cNave = columna("nave");
+    if(!cTri || !cNave) return [];
+    var cMes      = columna("mes"),
+        cPuerto   = columna("puerto"),
+        cDesde    = columna("inicio laycan", "laycan from", "laycan desde"),
+        cHasta    = columna("fin laycan", "laycan to", "laycan hasta"),
+        cEta      = columna("eta/ata", "eta"),
+        cEtb      = columna("etb/atb", "etb"),
+        cEtd      = columna("etd", "etd/atd"),
+        cInco     = columna("inco"),
+        cContrato = columna("contrato"),
+        cDestino  = columna("destino"),
+        cProducto = columna("producto"),
+        cTon      = columna("total", "total general", "tonelaje");
+    function t(c, r){ return c ? texto(ws, c, r) : ""; }
+    function fe(c, r){ return c ? fecha(ws, c, r) : null; }
     var out = [];
-    for(var r = desde; r <= fin; r++){
-      var q = trimestre(celda(ws, "B" + r));
-      var nave = texto(ws, "J", r);
+    for(var r = cab.fila + 1; r <= fin; r++){
+      var q = trimestre(celda(ws, cTri + r));
+      var nave = t(cNave, r);
       if(!q || !nave) continue;
       out.push({
         trimestre: q,
-        mes: texto(ws, "C", r),
-        puerto: texto(ws, "D", r),
-        laycanDesde: fecha(ws, "E", r),
-        laycanHasta: fecha(ws, "F", r),
-        eta: fecha(ws, "G", r),
-        etb: fecha(ws, "H", r),
-        etd: fecha(ws, "I", r),
+        mes: t(cMes, r),
+        puerto: t(cPuerto, r),
+        laycanDesde: fe(cDesde, r),
+        laycanHasta: fe(cHasta, r),
+        eta: fe(cEta, r),
+        etb: fe(cEtb, r),
+        etd: fe(cEtd, r),
         nave: nave,
-        inco: texto(ws, "K", r),
-        contrato: texto(ws, "L", r),
-        destino: texto(ws, "M", r),
-        producto: texto(ws, "N", r),
-        tonelaje: num(ws, "Q", r)
+        inco: t(cInco, r),
+        contrato: t(cContrato, r),
+        destino: t(cDestino, r),
+        producto: t(cProducto, r),
+        tonelaje: cTon ? num(ws, cTon, r) : null
       });
     }
     return out;
