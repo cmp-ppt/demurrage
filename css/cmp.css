@@ -1403,3 +1403,23 @@ body.en-presentacion { overflow: hidden; }
    en una captura de pantalla. */
 .cab-ver { margin-left:var(--space-2); opacity:.55; font-variant-numeric:tabular-nums; }
 .cab-ver::before { content:"v"; }
+
+/* ── PROLIJIDAD: TRES DEFECTOS VISTOS EN PANTALLA ───────────────────── */
+
+/* 1. El donut de composición del tiempo mide 500px y vivía en un panel que
+      recorta: en un teléfono de 390 se perdían 110px y no había cómo
+      alcanzarlos, ni deslizando. Todos los demás gráficos usan .svg-wrap,
+      que sí deja desplazar; a éste se le quedó fuera porque va en una fila
+      flex junto a su leyenda y .svg-wrap le habría forzado el ancho. */
+#g-donut { max-width:100%; overflow-x:auto; }
+
+/* 2. La tabla del detalle de exposición mide 495px y su contenedor no
+      desplaza. Mismo problema, misma cura. */
+#bl-temp-expo .sub-bd { overflow-x:auto; }
+
+/* 3. Las cifras del resumen ejecutivo no compartían línea base: las fichas
+      sin chispa tienen una fila menos y `align-content:center` las centraba
+      dentro de la misma altura, así que su número caía hasta 18px más abajo
+      que el de la ficha vecina. Alineadas arriba, la fila queda pareja y la
+      chispa sigue ocupando el borde inferior. */
+.tira6 .kpi { align-content:start; }

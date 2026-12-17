@@ -127,8 +127,8 @@
       subir("alerta"); motivos.push("ráfagas " + redondear(p.rafaga) + " kn");
     }
     if(p.ola != null){
-      if(p.ola >= u.olaAlerta){ subir("alerta"); motivos.push("marejada " + p.ola.toFixed(1) + " m"); }
-      else if(p.ola >= u.olaAviso){ subir("aviso"); motivos.push("marejada " + p.ola.toFixed(1) + " m"); }
+      if(p.ola >= u.olaAlerta){ subir("alerta"); motivos.push("marejada " + p.ola.toFixed(1).replace(".", ",") + " m"); }
+      else if(p.ola >= u.olaAviso){ subir("aviso"); motivos.push("marejada " + p.ola.toFixed(1).replace(".", ",") + " m"); }
     }
     if(p.visibilidad != null){
       if(p.visibilidad <= u.visibilidadAlerta){ subir("alerta"); motivos.push("visibilidad " + Math.round(p.visibilidad) + " m"); }

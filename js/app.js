@@ -93,6 +93,17 @@
      per day». Con ese número a la vista la liquidación se puede rehacer en
      una calculadora sin traducir horas y minutos a fracción de día. */
   function diasDec(v){ return (v/24).toLocaleString("es-CL",{minimumFractionDigits:4,maximumFractionDigits:4}) + " d"; }
+  /* Un decimal en castellano. Repartidos por el tablero había una veintena
+     de toFixed() que escribían «2.3 veces la carga» o «134.6 días en total»
+     con punto, al lado de cifras en es-CL como «US$ 7.770.360,60». Misma
+     pantalla, dos convenciones, y en una de números eso se lee mal: «1.04»
+     puede parecer mil cuatro. Las coordenadas de los SVG siguen con
+     toFixed, que ahí es geometría y no texto. */
+  function dec(v, n){
+    var d = n === undefined ? 1 : n;
+    return (Number(v) || 0).toLocaleString("es-CL",
+      {minimumFractionDigits:d, maximumFractionDigits:d});
+  }
   function pct(v){ return (Math.round(v*10)/10).toLocaleString("es-CL",{minimumFractionDigits:1,maximumFractionDigits:1}) + " %"; }
   function fechaLarga(d){
     if(!d) return "—";
@@ -1834,10 +1845,10 @@
     $("c-viento-sub").textContent = "umbral " + u.vientoAviso + " kn · rumbo " + CLIMA.rumbo(actual.direccion);
     $("c-rafaga").textContent = actual.rafaga != null ? Math.round(actual.rafaga) : "—";
     $("c-rafaga-sub").textContent = "severo sobre " + u.rafagaAlerta + " kn";
-    $("c-ola").textContent = actual.ola != null ? actual.ola.toFixed(1) : "—";
+    $("c-ola").textContent = actual.ola != null ? dec(actual.ola) : "—";
     $("c-ola-sub").textContent = actual.ola != null ? "severo sobre " + u.olaAlerta + " m" : "sin dato marino";
-    $("c-vis").textContent = actual.visibilidad != null ? (actual.visibilidad/1000).toFixed(1) : "—";
-    $("c-vis-sub").textContent = "atención bajo " + (u.visibilidadAviso/1000).toFixed(1) + " km";
+    $("c-vis").textContent = actual.visibilidad != null ? dec(actual.visibilidad/1000) : "—";
+    $("c-vis-sub").textContent = "atención bajo " + dec(u.visibilidadAviso/1000) + " km";
 
     /* Sin datos marinos, la ficha de marejada muestra "—", que a la distancia
        se lee como "mar calmo". Un dato ausente y una condición favorable no
@@ -1861,7 +1872,7 @@
       var detalle = [];
       if(w.vientoMax != null) detalle.push("viento hasta " + Math.round(w.vientoMax) + " kn");
       if(w.rafagaMax != null) detalle.push("ráfagas " + Math.round(w.rafagaMax) + " kn");
-      if(w.olaMax != null) detalle.push("marejada " + w.olaMax.toFixed(1) + " m");
+      if(w.olaMax != null) detalle.push("marejada " + dec(w.olaMax) + " m");
       return '<div class="aviso ' + clase + '" style="margin-bottom:8px">' +
         "<strong>" + esc(diaHora(w.desde)) + " → " + esc(diaHora(w.hasta)) + "</strong> · " +
         w.horas + " h · <strong>" + esc(estadoW.titulo) + "</strong> · " + esc(detalle.join(" · ")) +
@@ -1889,8 +1900,8 @@
         "<td class='n'>" + (p.viento != null ? Math.round(p.viento*10)/10 : "—") + "</td>" +
         "<td class='n'>" + (p.rafaga != null ? Math.round(p.rafaga) : "—") + "</td>" +
         "<td class='text-2'>" + CLIMA.rumbo(p.direccion) + "</td>" +
-        "<td class='n'>" + (p.ola != null ? p.ola.toFixed(1) : "—") + "</td>" +
-        "<td class='n'>" + (p.visibilidad != null ? (p.visibilidad/1000).toFixed(1) + " km" : "—") + "</td>" +
+        "<td class='n'>" + (p.ola != null ? dec(p.ola) : "—") + "</td>" +
+        "<td class='n'>" + (p.visibilidad != null ? dec(p.visibilidad/1000) + " km" : "—") + "</td>" +
         "<td style='color:" + color + "'>" + texto + "</td></tr>";
     }).join("");
   }
@@ -2659,7 +2670,7 @@
       "ch-recaladas": {campo: function(a){ return a.naves; },
                        fmt: function(v){ return Math.round(v) + " recaladas"; }},
       "ch-tonelada":  {campo: function(a){ return a.usdPorTonelada; },
-                       fmt: function(v){ return v.toFixed(2) + " US$/t"; }},
+                       fmt: function(v){ return dec(v, 2) + " US$/t"; }},
       "ch-espera":    {campo: function(a){ return a.espera; },
                        fmt: function(v){ return Math.round(v).toLocaleString("es-CL") + " d"; }},
       "ch-allowed":   {campo: function(a){ return a.usoDelAllowed; }, fmt: pct},
@@ -2777,7 +2788,7 @@
     $("t-recaladas").textContent = t.naves;
     $("t-recaladas-sub").textContent = t.enDemurrage + " con demurrage · " +
       (t.naves - t.enDemurrage) + " sin";
-    $("t-tonelada").textContent = t.usdPorTonelada.toFixed(2);
+    $("t-tonelada").textContent = dec(t.usdPorTonelada, 2);
     $("t-tonelada-sub").textContent = Math.round(t.cargo).toLocaleString("es-CL") + " t del libro";
 
     /* ── TM embarcadas del periodo, desde el calado ──
@@ -2888,7 +2899,7 @@
        hay veintidós que no cruzaron con la hoja de tiempos. */
     $("t-espera-sub").textContent = t.conTiempos
       ? t.conTiempos + " de " + t.naves + " naves" +
-        (t.operacion > 0 ? " · " + (t.espera / t.operacion).toFixed(1) + " veces la carga" : "") +
+        (t.operacion > 0 ? " · " + dec(t.espera / t.operacion) + " veces la carga" : "") +
         procedencia("tiempos")
       : "ninguna nave cruzó con la hoja de tiempos";
     $("t-allowed").textContent = pct(t.usoDelAllowed);
@@ -2953,9 +2964,9 @@
     G.barras($("g-temp-detenciones"), cats.map(function(c){
       return {nombre: c.categoria, valor: c.dias};
     }), {color: SERIE.controlable,
-         fmtValor: function(v){ return v.toFixed(1) + " d"; },
-         fmtEje:   function(v){ return v.toFixed(0) + " d"; }});
-    $("temp-det-nota").textContent = t.diasDetenidos.toFixed(1) + " días en total" +
+         fmtValor: function(v){ return dec(v) + " d"; },
+         fmtEje:   function(v){ return dec(v, 0) + " d"; }});
+    $("temp-det-nota").textContent = dec(t.diasDetenidos) + " días en total" +
       procedencia("detenciones");
 
     $("tb-temp-det").innerHTML = qs.reduce(function(filas, q){
@@ -2966,7 +2977,7 @@
         return "<tr><td>" + esc(c.categoria) +
           (c.provisoria ? ' <span class="prov" title="De los CNN-EMB guardados; el libro no trae la hoja Delays.">prov.</span>' : "") +
           "</td><td>" + q.trimestre +
-          '</td><td class="n tabular">' + c.dias.toFixed(2) +
+          '</td><td class="n tabular">' + dec(c.dias, 2) +
           '</td><td class="n tabular">' + (c.provisoria
             ? c.eventos + (c.eventos === 1 ? " nave" : " naves") : c.eventos) +
           '</td><td class="n tabular">' + (c.provisoria ? "—" : Math.round(c.costo).toLocaleString("es-CL")) + "</td></tr>";
@@ -2994,8 +3005,8 @@
         return {nombre: c, valores: qs.map(function(q){ return causas[c][q.trimestre] || 0; })};
       }), qs.map(function(q, i){
         return {nombre: q.trimestre, color: [SERIE.nocontrolable, SERIE.efectiva, SERIE.controlable][i % 3]};
-      }), {fmt: function(v){ return v.toFixed(1) + " d"; }});
-      $("temp-clima-nota").textContent = t.diasClima.toFixed(1) + " días perdidos por clima" +
+      }), {fmt: function(v){ return dec(v) + " d"; }});
+      $("temp-clima-nota").textContent = dec(t.diasClima) + " días perdidos por clima" +
         procedencia("clima");
     }else{
       G.barrasAgrupadas($("g-temp-clima"), [], []);
@@ -3085,9 +3096,9 @@
         "<td" + (e.amarreFueraDeLaycan ? ' style="color:' + CRITICO + '"' : "") + ">" +
           esc(e.nave) + (e.amarreFueraDeLaycan ? " · amarre fuera del laycan" : "") + "</td>" +
         '<td class="n tabular">' + (e.tonelaje ? Math.round(e.tonelaje).toLocaleString("es-CL") : "—") + "</td>" +
-        '<td class="n tabular">' + (e.espera == null ? "—" : e.espera.toFixed(1) + " d") + "</td>" +
-        '<td class="n tabular">' + e.allowed.toFixed(2) + " d</td>" +
-        '<td class="n tabular">' + e.contado.toFixed(2) + " d</td>" +
+        '<td class="n tabular">' + (e.espera == null ? "—" : dec(e.espera) + " d") + "</td>" +
+        '<td class="n tabular">' + dec(e.allowed, 2) + " d</td>" +
+        '<td class="n tabular">' + dec(e.contado, 2) + " d</td>" +
         '<td class="n tabular" style="color:' + (e.exposicion > 0 ? AVISO : OK) + '">' +
           (e.exposicion > 0 ? usd(e.exposicion) : "—") + "</td>" +
         "</tr>";
@@ -3158,8 +3169,8 @@
     }).filter(Boolean).sort(function(a, b){ return b.valor - a.valor; });
     G.barras($("g-temp-esperas"), esperas.slice(0, 12), {
       color: CRITICO,
-      fmtValor: function(x){ return x.toFixed(1) + " d"; },
-      fmtEje:   function(x){ return x.toFixed(0) + " d"; }
+      fmtValor: function(x){ return dec(x) + " d"; },
+      fmtEje:   function(x){ return dec(x, 0) + " d"; }
     });
     $("temp-espera-nota").textContent = esperas.length > 12
       ? "las 12 mayores de " + esperas.length + " · días entre NOR y amarre"
@@ -3181,7 +3192,7 @@
           "<td>" + esc(r.inco || "—") + "</td>" +
           '<td class="n tabular">' + (r.cargo ? Math.round(r.cargo).toLocaleString("es-CL") : "—") + "</td>" +
           '<td' + (colorLaycan ? ' style="color:' + colorLaycan + '"' : "") + ">" + (estado || "—") + "</td>" +
-          '<td class="n tabular">' + (espera == null ? "—" : espera.toFixed(1) + " d") + "</td>" +
+          '<td class="n tabular">' + (espera == null ? "—" : dec(espera) + " d") + "</td>" +
           '<td class="n tabular">' + (r.rate ? Math.round(r.rate).toLocaleString("es-CL") : "—") + "</td>" +
           '<td class="n tabular" style="color:' + (r.demurrage ? CRITICO : "") + '">' +
             (r.demurrage ? Math.round(r.demurrage).toLocaleString("es-CL") : "—") + "</td>" +
