@@ -3422,6 +3422,10 @@
     avisos(puestos.length ? ["Se tomaron de la reportería: " + puestos.join(" · ") + "."] : [], "ok");
   });
 
+  /* El detalle viene abierto de fábrica: es lo que se mira, y tenerlo que
+     desplegar en cada visita era un clic de peaje. Sigue plegándose, y al
+     volver a abrirlo los gráficos se rehacen —medidos dentro de un bloque
+     cerrado valen cero y se quedarían al mínimo. */
   $("bl-temp-detalle").addEventListener("toggle", function(){
     if($("bl-temp-detalle").open && temporada) aplicarFiltro();
   });
