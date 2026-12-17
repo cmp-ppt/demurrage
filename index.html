@@ -2,11 +2,11 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="version" content="3a2bde16">
+<meta name="version" content="98ea9837">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Laytime &amp; Demurrage — Puerto Punta Totoralillo</title>
 <meta name="description" content="Dashboard operacional de laytime, demurrage/despatch y muellaje para embarques en Puerto Punta Totoralillo. Importa el Registro de Tiempos de Embarque (CNN-EMB-XXX.xlsx).">
-<link rel="stylesheet" href="css/cmp.css?v=d159ad69">
+<link rel="stylesheet" href="css/cmp.css?v=f522bc06">
 </head>
 <body>
 
@@ -448,13 +448,47 @@
            empieza con una tira y se lee igual. El demurrage neto era un
            recuadro protagonista de 320 px al costado de la prosa, y entre los
            dos se llevaban 270 px de alto para dos datos. -->
+      <!-- Jerarquía: dos fichas responden «¿cómo vamos?» —cuánto costó y cómo
+           se usó el laytime— y van arriba, a media fila cada una. Las otras
+           seis son de apoyo y van abajo, más chicas, en una sola fila. Con
+           las ocho al mismo peso, «US$ 7.770.360,60» pesaba lo mismo que
+           «1,04 US$/t», que es un derivado suyo, y el ojo no tenía dónde
+           aterrizar. No se esconde nada: cambia el orden en que se lee. -->
       <div class="tira6 resultado">
-        <div class="kpi con-chispa na" id="temp-hero">
+        <div class="kpi con-chispa na jefe" id="temp-hero">
           <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-dolar"></use></svg>
           <div class="kpi-lbl">Demurrage neto</div>
           <div class="kpi-val"><span id="temp-hero-val">—</span></div>
           <div class="kpi-sub" id="temp-hero-sub">Carga el libro de reportería.</div>
           <div class="kpi-chispa" id="ch-neto"></div>
+        </div>
+        <div class="kpi con-chispa jefe" id="kpi-t-allowed">
+          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-reloj"></use></svg>
+          <div class="kpi-lbl">Uso del laytime</div>
+          <!-- sin span de unidad: pct() ya trae el «%» y salía «90,7 % %» -->
+          <div class="kpi-val"><span id="t-allowed">—</span></div>
+          <div class="kpi-sub" id="t-allowed-sub">&nbsp;</div>
+          <div class="kpi-chispa" id="ch-allowed"></div>
+        </div>
+        <div class="kpi con-chispa" id="kpi-t-espera">
+          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-ola"></use></svg>
+          <div class="kpi-lbl">Espera antes del amarre</div>
+          <div class="kpi-val"><span id="t-espera">—</span><span class="kpi-unit">d</span></div>
+          <div class="kpi-sub" id="t-espera-sub">&nbsp;</div>
+          <div class="kpi-chispa" id="ch-espera"></div>
+        </div>
+        <div class="kpi con-chispa" id="kpi-t-liquidado">
+          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-tabla"></use></svg>
+          <div class="kpi-lbl">Liquidado</div>
+          <div class="kpi-val"><span id="t-liquidado">—</span></div>
+          <div class="kpi-sub" id="t-liquidado-sub">&nbsp;</div>
+          <div class="kpi-chispa" id="ch-liquidado"></div>
+        </div>
+        <div class="kpi" id="kpi-t-expo">
+          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-tendencia"></use></svg>
+          <div class="kpi-lbl">Exposición del plan</div>
+          <div class="kpi-val"><span id="t-expo">—</span></div>
+          <div class="kpi-sub" id="t-expo-sub">&nbsp;</div>
         </div>
         <div class="kpi con-chispa" id="kpi-t-recaladas">
           <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-nave"></use></svg>
@@ -481,34 +515,6 @@
           <div class="kpi-val"><span id="t-tonelada">—</span><span class="kpi-unit">US$/t</span></div>
           <div class="kpi-sub" id="t-tonelada-sub">&nbsp;</div>
           <div class="kpi-chispa" id="ch-tonelada"></div>
-        </div>
-        <div class="kpi con-chispa" id="kpi-t-espera">
-          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-ola"></use></svg>
-          <div class="kpi-lbl">Espera antes del amarre</div>
-          <div class="kpi-val"><span id="t-espera">—</span><span class="kpi-unit">d</span></div>
-          <div class="kpi-sub" id="t-espera-sub">&nbsp;</div>
-          <div class="kpi-chispa" id="ch-espera"></div>
-        </div>
-        <div class="kpi con-chispa" id="kpi-t-allowed">
-          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-reloj"></use></svg>
-          <div class="kpi-lbl">Uso del laytime</div>
-          <!-- sin span de unidad: pct() ya trae el «%» y salía «90,7 % %» -->
-          <div class="kpi-val"><span id="t-allowed">—</span></div>
-          <div class="kpi-sub" id="t-allowed-sub">&nbsp;</div>
-          <div class="kpi-chispa" id="ch-allowed"></div>
-        </div>
-        <div class="kpi con-chispa" id="kpi-t-liquidado">
-          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-tabla"></use></svg>
-          <div class="kpi-lbl">Liquidado</div>
-          <div class="kpi-val"><span id="t-liquidado">—</span></div>
-          <div class="kpi-sub" id="t-liquidado-sub">&nbsp;</div>
-          <div class="kpi-chispa" id="ch-liquidado"></div>
-        </div>
-        <div class="kpi" id="kpi-t-expo">
-          <svg class="ico ico-marca" aria-hidden="true"><use href="#ico-tendencia"></use></svg>
-          <div class="kpi-lbl">Exposición del plan</div>
-          <div class="kpi-val"><span id="t-expo">—</span></div>
-          <div class="kpi-sub" id="t-expo-sub">&nbsp;</div>
         </div>
       </div>
       <div id="temp-lectura" class="text-2" style="font-size:var(--text-micro);line-height:1.45;margin-top:10px">
@@ -1341,6 +1347,6 @@
 <script src="js/conciliar.js?v=16d9cd6a"></script>
 <script src="js/lectura.js?v=4689f240"></script>
 <script src="js/presentacion.js?v=23ecbdbc"></script>
-<script src="js/app.js?v=2f2fb392"></script>
+<script src="js/app.js?v=cd8311d6"></script>
 </body>
 </html>

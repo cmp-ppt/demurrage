@@ -2296,6 +2296,9 @@
        él no hay con qué emparejar, así que acá se rehace todo. */
     if(aplicarCaladoDeTurno()) calcular();
     rehacerCaladosDeFlota();
+    /* El libro recién llegado puede ser lo que hace que el formulario vacío
+       deje de ser lo primero que hay que ver. */
+    plegarRecaladaSegunEstado();
 
     var html = "<strong>" + esc(nombre || "Libro") + "</strong>: " +
       r.datos.recaladas.length + " recaladas en " + trimestres.length +
@@ -2760,7 +2763,11 @@
     var qs = v.trimestres, d = v.diagnostico, t = d.total;
     if(!qs.length){
       $("temp-lectura").innerHTML = '<p class="text-3">El filtro no deja ninguna recalada.</p>';
-      $("temp-hero").className = "kpi con-chispa na";
+      /* Ojo: esto reescribe la lista entera de clases, así que «jefe» —que
+         es la que le da media fila en la rejilla— hay que repetirla acá.
+         Sin ella la ficha volvía a medir una columna y el demurrage neto
+         quedaba más angosto que el costo por tonelada. */
+      $("temp-hero").className = "kpi con-chispa jefe na";
       $("temp-hero-val").textContent = "—";
       /* Sin recaladas el periodo no embarcó nada. Dejar la cifra anterior
          en pie la haría pasar por la del filtro nuevo. */
@@ -2782,7 +2789,7 @@
     }).join("");
 
     // ── cifra y fichas ──
-    $("temp-hero").className = "kpi con-chispa " + (t.neto > 0 ? "demurrage" : "despatch");
+    $("temp-hero").className = "kpi con-chispa jefe " + (t.neto > 0 ? "demurrage" : "despatch");
     $("temp-hero-val").textContent = usdExacto(t.neto);
     ajustarCifra($("temp-hero-val"));
     $("t-recaladas").textContent = t.naves;
@@ -3274,7 +3281,13 @@
        todo libro real trae alguno y entonces no se cerraría nunca—, pero
        tampoco puede quedar escondido: un aviso dentro de un bloque cerrado no
        existe. Por eso la cuenta va en el rótulo, que sí se ve plegado. */
-    b.open = !(nave || codigo) || !ultimoTimeSheet;
+    /* Sin recalada abierta pero con la temporada cargada, lo que se viene a
+       ver está más abajo: el bloque se pliega para no gastar la primera
+       pantalla en un formulario en blanco. Sin temporada se queda abierto,
+       porque entonces cargar algo es justamente lo que toca. */
+    var hayTemporada = !!(temporada && temporada.datos &&
+                          (temporada.datos.recaladas || []).length);
+    b.open = (nave || codigo) ? !ultimoTimeSheet : !hayTemporada;
 
     var nota = (nave || codigo) ? [nave, codigo].filter(Boolean).join(" · ") : "sin datos importados";
     var pendientes = $("aviso-import").querySelectorAll(".warn, .error").length +
@@ -4011,6 +4024,14 @@
     renderMuellaje();
     renderIndices(leerDeducciones());
     renderVacioTimeSheet();
-    enfocarRecalada();
+    /* Con temporada, el foco no es el formulario: plegarlo deja la banda de
+       temporada en la primera pantalla. Sin temporada no hay nada más que
+       mirar y el formulario sigue siendo el sitio donde empezar. */
+    if(temporada && temporada.datos && (temporada.datos.recaladas || []).length){
+      verVista("operacion");
+      plegarRecaladaSegunEstado();
+    }else{
+      enfocarRecalada();
+    }
   }
 })();

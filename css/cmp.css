@@ -1423,3 +1423,35 @@ body.en-presentacion { overflow: hidden; }
       que el de la ficha vecina. Alineadas arriba, la fila queda pareja y la
       chispa sigue ocupando el borde inferior. */
 .tira6 .kpi { align-content:start; }
+
+/* ── JERARQUÍA DEL RESUMEN EJECUTIVO ─────────────────────────────────
+   Las ocho fichas pesaban exactamente lo mismo: «US$ 7.770.360,60» de
+   demurrage neto ocupaba la misma caja, con la misma letra, que «1,04 US$/t»
+   de costo por tonelada —que es un derivado del primero—. Con todo al mismo
+   peso el ojo no tiene dónde aterrizar, y la decisión de qué importa la
+   termina tomando quien mira, cada vez que abre la página.
+   Dos fichas responden «¿cómo vamos?»: cuánto costó y cómo se usó el
+   laytime. Van arriba, a media fila cada una. Las otras seis quedan de
+   apoyo en una fila propia. No se esconde ni se borra nada: cambia dónde
+   cae el ojo primero. */
+.tira6.resultado { grid-template-columns:repeat(6, minmax(0,1fr)); }
+@media (min-width:1800px){ .tira6.resultado { grid-template-columns:repeat(6, minmax(0,1fr)); } }
+.tira6.resultado .kpi.jefe { grid-column:span 3; }
+#vista-operacion .tira6.resultado .kpi.jefe { padding:16px 20px; }
+#vista-operacion .tira6.resultado .kpi.jefe .ico-marca { width:30px; height:30px; }
+#vista-operacion .tira6.resultado .kpi.jefe .kpi-val { font-size:2.15rem; }
+#vista-operacion .tira6.resultado .kpi.jefe .kpi-lbl { font-size:var(--text-micro); }
+#vista-operacion .tira6.resultado .kpi.jefe .kpi-sub { font-size:var(--text-micro); }
+/* Las de apoyo pierden la chispa: a un sexto de ancho la trayectoria es una
+   raya de 150 px que no se lee, y su sitio lo ocupa mejor el subtítulo. Las
+   dos de arriba sí la conservan, que ahí sí se ve. */
+.tira6.resultado .kpi:not(.jefe) .kpi-chispa { display:none; }
+@media (max-width:1000px){
+  .tira6.resultado { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .tira6.resultado .kpi.jefe { grid-column:span 3; }
+}
+@media (max-width:620px){
+  .tira6.resultado { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .tira6.resultado .kpi.jefe { grid-column:span 2; }
+  #vista-operacion .tira6.resultado .kpi.jefe .kpi-val { font-size:1.8rem; }
+}
